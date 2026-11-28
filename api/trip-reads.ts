@@ -10,7 +10,27 @@ import { createScoreAveragesHandler } from '../src/services/score-averages-handl
 import { createTripHistoryHandler } from '../src/services/trip-history-handler.ts';
 import { createTripResultHandler } from '../src/services/trip-result.ts';
 
+import {
+    findLatestWeeklySummary,
+    findDriverWeeklySummaries,
+    isCompanyStaff,
+} from '../src/repositories/weekly-summary-read-repository.ts';
+import {
+    createLatestWeeklySummaryHandler,
+    createCompanyWeeklySummariesHandler,
+} from '../src/services/weekly-summary-handler.ts';
+
 const handler = dispatch({
+    'weekly-summary': {
+        GET: withCors(createLatestWeeklySummaryHandler(findLatestWeeklySummary, authenticate)),
+        OPTIONS: preflight,
+    },
+    'company-weekly-summaries': {
+        GET: withCors(createCompanyWeeklySummariesHandler(
+            findDriverWeeklySummaries, isCompanyStaff, authenticate,
+        )),
+        OPTIONS: preflight,
+    },
     'trip-result': {
         GET: withCors(createTripResultHandler(findTripResult, authenticate)),
         OPTIONS: preflight,
