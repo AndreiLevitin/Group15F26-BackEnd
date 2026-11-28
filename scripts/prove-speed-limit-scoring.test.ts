@@ -19,6 +19,7 @@ test('AB110: the scoring service saves 67 for the known trip', async t => {
             status: 'Completed',
             distance_km: distanceKm ?? null,
             trip_score: result.score,
+            permission_level: null,
         }),
     );
     const completed = await scoreEndedTrip(tripId, config, {
