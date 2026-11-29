@@ -54,8 +54,9 @@ export function createStartTripHandler(
         // nothing: only the current app calls this endpoint and it always
         // sends the level, so a missing or wrong one means a broken caller.
         let permissionLevel: PermissionLevel;
+        let startedAt: string | undefined;
         try {
-            const body = (await request.json()) as { permission_level?: unknown } | null;
+            const body = (await request.json()) as { permission_level?: unknown; start_time?: unknown } | null;
             const level = body?.permission_level;
             if (
                 level !== 'background' && level !== 'foreground' &&
@@ -64,12 +65,26 @@ export function createStartTripHandler(
                 return Response.json({ error: 'permission_level_required' }, { status: 400 });
             }
             permissionLevel = level;
+            // AB#118: a detected trip sends the moment its driving
+            // began (the conditions recorded under AB#117), and that
+            // moment, not the server's clock, becomes its start. The
+            // time is judged here and refused, never quietly replaced:
+            // it must parse, and it must not be in the future. A manual
+            // start sends none and keeps the server's time, as before.
+            const recordedStart = body?.start_time;
+            if (recordedStart !== undefined) {
+                const parsed = typeof recordedStart === 'string' ? Date.parse(recordedStart) : NaN;
+                if (!Number.isFinite(parsed) || parsed > Date.now()) {
+                    return Response.json({ error: 'invalid_start_time' }, { status: 400 });
+                }
+                startedAt = new Date(parsed).toISOString();
+            }
         } catch {
             return Response.json({ error: 'permission_level_required' }, { status: 400 });
         }
 
         try {
-            const trip = await trips.createActiveTrip(auth.access, permissionLevel);
+            const trip = await trips.createActiveTrip(auth.access, permissionLevel, startedAt);
             if (trip) return Response.json({ trip }, { status: 201 });
 
             // Lost a race with a concurrent start for the same account.

@@ -128,3 +128,25 @@ test('logging failure cannot replace business failure and JSON logging excludes 
         assert.equal(JSON.parse(output).requestId, 'request');
     } finally { console.error = original; }
 });
+
+// AB#118: the recorded end (the moment the stop began) reaches the
+// Active to Processing transition; no recorded end keeps the server's moment.
+
+test('complete-trip stamps the transition with the recorded end when one is given', async () => {
+    const s = dependencies();
+    let recorded: string | undefined;
+    s.deps.repository.beginProcessing = async (_id, endedAt) => { recorded = endedAt; return { ...trip }; };
+    await completeTrip('trip', s.deps, '2026-11-11T11:55:00.000Z');
+    assert.equal(recorded, '2026-11-11T11:55:00.000Z');
+});
+
+test('complete-trip stamps the transition with the server moment when none is given', async () => {
+    const s = dependencies();
+    let recorded: string | undefined;
+    s.deps.repository.beginProcessing = async (_id, endedAt) => { recorded = endedAt; return { ...trip }; };
+    const before = Date.now();
+    await completeTrip('trip', s.deps);
+    const after = Date.now();
+    const parsed = Date.parse(recorded!);
+    assert.ok(Number.isFinite(parsed) && parsed >= before && parsed <= after);
+});

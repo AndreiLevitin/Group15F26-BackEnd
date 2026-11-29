@@ -13,7 +13,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 export function createEndTripHandler(
     authenticate: Authenticate,
     trips: Pick<UserTripRepository, 'findTrip'>,
-    complete: (tripId: string) => Promise<TripCompletionResult>,
+    complete: (tripId: string, endedAt?: string) => Promise<TripCompletionResult>,
 ) {
     return async function POST(request: Request): Promise<Response> {
         const auth = await authenticate(request);
@@ -28,6 +28,23 @@ export function createEndTripHandler(
         }
         const tripId = body.tripId;
 
+        // AB#118: a detected trip sends the moment its stop began
+        // (the conditions recorded under AB#117). It must parse here;
+        // whether it agrees with the trip's start can only be judged
+        // once the trip is read, below. A manual end sends none.
+        const rawEndTime = (body as { endTime?: unknown }).endTime;
+        let endTime: string | undefined;
+        if (rawEndTime !== undefined) {
+            const parsed = typeof rawEndTime === 'string' ? Date.parse(rawEndTime) : NaN;
+            if (!Number.isFinite(parsed)) {
+                return Response.json(
+                    { error: 'invalid_request', message: 'endTime must be a valid timestamp.' },
+                    { status: 400 },
+                );
+            }
+            endTime = new Date(parsed).toISOString();
+        }
+
         let owned: Trip | null;
         try {
             owned = await trips.findTrip(auth.access, tripId);
@@ -38,7 +55,27 @@ export function createEndTripHandler(
         // Someone else's trip is reported exactly like a missing one.
         if (!owned) return Response.json({ error: 'trip_not_found', message: 'Trip was not found.' }, { status: 404 });
 
-        const result = await complete(tripId);
+        // AB#118: the recorded end must agree with the trip it ends:
+        // not before its stored start, and not in the future. A time
+        // that fails either is refused and the trip stays active, so
+        // the driver can still end it by hand, which sends no time.
+        if (endTime !== undefined) {
+            const endMs = Date.parse(endTime);
+            if (endMs < Date.parse(owned.start_time)) {
+                return Response.json(
+                    { error: 'invalid_request', message: 'endTime must not be before the trip start.' },
+                    { status: 400 },
+                );
+            }
+            if (endMs > Date.now()) {
+                return Response.json(
+                    { error: 'invalid_request', message: 'endTime must not be in the future.' },
+                    { status: 400 },
+                );
+            }
+        }
+
+        const result = await complete(tripId, endTime);
         switch (result.kind) {
             case 'Completed': return Response.json({ trip: result.trip });
             case 'NotFound': return Response.json({ error: 'trip_not_found', message: 'Trip was not found.' }, { status: 404 });

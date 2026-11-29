@@ -19,7 +19,7 @@ export interface TripSampleRow {
 export interface UserTripRepository {
     findActiveTrip(access: TripAccess): Promise<Trip | null>;
     /** Returns null when the account already has an active trip. */
-    createActiveTrip(access: TripAccess, permissionLevel: PermissionLevel): Promise<Trip | null>;
+    createActiveTrip(access: TripAccess, permissionLevel: PermissionLevel, startedAt?: string): Promise<Trip | null>;
     /** Returns null when the trip does not exist or belongs to someone else. */
     findTrip(access: TripAccess, tripId: string): Promise<Trip | null>;
     replaceSamples(access: TripAccess, tripId: string, rows: TripSampleRow[]): Promise<void>;
@@ -39,10 +39,17 @@ export const userTripRepository: UserTripRepository = {
         return data as Trip | null;
     },
 
-    async createActiveTrip(access, permissionLevel) {
+    // AB#118: a detected trip's recorded start (the moment its driving
+    // began, from the conditions under AB#117) is stored when the start
+    // sends one. No time sent: the column is left to its default, as
+    // every start behaved before.
+    async createActiveTrip(access, permissionLevel, startedAt) {
         const { data, error } = await createUserClient(access.accessToken)
             .from('trips')
-            .insert({ user_id: access.userId, status: 'Active', permission_level: permissionLevel })
+            .insert({
+                user_id: access.userId, status: 'Active', permission_level: permissionLevel,
+                ...(startedAt ? { start_time: startedAt } : {}),
+            })
             .select(tripFields)
             .single();
         if (error) {

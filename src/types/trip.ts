@@ -13,6 +13,10 @@ export interface Trip {
 
 export interface EndTripRequest {
     tripId: string;
+    // AB#118: a detected trip's recorded end (the moment its stop
+    // began, from the conditions under AB#117). Absent on a manual
+    // end, which keeps the server's time.
+    endTime?: string;
 }
 
 export const tripFields =
