@@ -1,5 +1,5 @@
--- 014_trip_recorded_start_time.sql: AB#118
--- Run once in the Supabase SQL editor, as owner, after migrations 001–013.
+-- 015_trip_recorded_start_time.sql: AB#118
+-- Run once in the Supabase SQL editor, as owner, after migrations 001–014.
 --
 -- A trip detected automatically began before the app could create it:
 -- the conditions recorded under AB#117 set its start back to when the
