@@ -1,7 +1,7 @@
 import type { Trip } from '../types/trip.js';
 import type { TripScoringConfig } from '../config/trip-scoring-config.js';
 import { scoreEndedTrip, type ScoringDependencies } from './score-ended-trip.ts';
-import { EnrichmentBusyError } from './enrich-trip-speed-limits.ts';
+import { EnrichmentBusyError } from './enrich-trip-map-data.ts';
 import { SpeedLimitProviderError } from '../types/speed-limit-errors.ts';
 
 export interface TripCompletionRepository {

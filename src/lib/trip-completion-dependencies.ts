@@ -4,9 +4,9 @@ import { loadSpeedLimitConfig } from '../config/speed-limit-config.ts';
 import { tripCompletionRepository } from '../repositories/trip-completion-repository.ts';
 import { readRecordedTripData } from '../repositories/recorded-trip-repository.ts';
 import { saveTripScore } from '../repositories/trip-score-repository.ts';
-import { tripSpeedLimitRepository } from '../repositories/trip-speed-limit-repository.ts';
-import { enrichTripSpeedLimits } from '../services/enrich-trip-speed-limits.ts';
-import { TomTomSpeedLimitProvider } from '../services/tomtom-speed-limit-provider.ts';
+import { tripMapDataRepository } from '../repositories/trip-map-data-repository.ts';
+import { enrichTripMapData } from '../services/enrich-trip-map-data.ts';
+import { TomTomMapService } from '../services/tomtom-map-service.ts';
 import type { TripCompletionDependencies } from '../services/complete-trip.js';
 import { logTripCompletion } from './trip-log.ts';
 
@@ -22,7 +22,7 @@ export function createTripCompletionDependencies(): TripCompletionDependencies {
         },
         async enrich(tripId) {
             const config = loadSpeedLimitConfig(process.env);
-            if (config) await enrichTripSpeedLimits(tripId, new TomTomSpeedLimitProvider(config), tripSpeedLimitRepository);
+            if (config) await enrichTripMapData(tripId, new TomTomMapService(config), tripMapDataRepository);
         },
         log: event => logTripCompletion(requestId, event),
     };

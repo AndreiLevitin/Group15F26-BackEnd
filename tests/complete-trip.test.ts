@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { completeTrip, type TripCompletionDependencies, type CompletionLog } from '../src/services/complete-trip.ts';
-import { enrichTripSpeedLimits, type SpeedLimitRepository } from '../src/services/enrich-trip-speed-limits.ts';
-import { TomTomSpeedLimitProvider } from '../src/services/tomtom-speed-limit-provider.ts';
+import { enrichTripMapData, type MapDataRepository } from '../src/services/enrich-trip-map-data.ts';
+import { TomTomMapService } from '../src/services/tomtom-map-service.ts';
 import { SpeedLimitProviderError } from '../src/types/speed-limit-errors.ts';
 import { logTripCompletion } from '../src/lib/trip-log.ts';
 import type { Trip } from '../src/types/trip.ts';
@@ -79,12 +79,14 @@ test('whole use case filters invalid GPS, enriches valid readings, scores and sa
         latitude: i === 5 ? 91 : 43 + i * 0.0001, longitude: -80, speed_kmh: speed }));
     let stored: readonly SampleSpeedLimit[] = [];
     let providerCalls = 0;
-    const repo: SpeedLimitRepository = {
+    const repo: MapDataRepository = {
         readSamples: async () => raw.map(r => ({ sampleId: r.sample_id, recordedAt: r.recorded_at, latitude: r.latitude, longitude: r.longitude })),
-        claim: async () => 'claimed', complete: async (_id, _token, _samples, results) => { stored = results; }, release: async () => {},
+        claim: async () => 'claimed', complete: async (_id, _token, data) => { stored = data.limits; }, release: async () => {},
     };
-    const provider = new TomTomSpeedLimitProvider({ apiKey: 'test', timeoutMs: 1000, maxRequests: 8,
-        fetch: async (_url, init) => {
+    const provider = new TomTomMapService({ apiKey: 'test', timeoutMs: 1000, maxRequests: 8,
+        fetch: async (url, init) => {
+            // Start and end place lookups (AB#172) are separate from trace matching.
+            if (String(url).includes('/reverseGeocode/')) return Response.json({ addresses: [] });
             providerCalls++;
             const points = JSON.parse(init!.body as string).points;
             assert.equal(points.length, 5);
@@ -93,7 +95,7 @@ test('whole use case filters invalid GPS, enriches valid readings, scores and sa
             } })), projectedPoints: points.map((_: unknown, i: number) => ({ properties: { routeIndex: i, snapResult: 'Matched' } })) });
         },
     });
-    s.deps.enrich = id => enrichTripSpeedLimits(id, provider, repo);
+    s.deps.enrich = id => enrichTripMapData(id, provider, repo);
     s.deps.scoring.readRecordedTripData = async () => ({ status: 'Ready', input: { tripId: 'trip', distanceKm: 0.3,
         samples: raw.map(r => ({ ...r, road_speed_limit_kmh: stored.find(l => l.sampleId === r.sample_id)!.speedLimitKmh })),
     } });
