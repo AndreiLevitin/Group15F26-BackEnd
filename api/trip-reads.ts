@@ -6,13 +6,14 @@ import { dispatch } from '../src/lib/route-dispatch.ts';
 import { findUserScoreAverages } from '../src/repositories/score-averages-repository.ts';
 import { findUserTripHistory } from '../src/repositories/trip-history-repository.ts';
 import { findTripResult } from '../src/repositories/trip-result-repository.ts';
+import { findTripScoringResult} from "../src/repositories/trip-scoring-result-repository.ts";
 import { createScoreAveragesHandler } from '../src/services/score-averages-handler.ts';
 import { createTripHistoryHandler } from '../src/services/trip-history-handler.ts';
 import { createTripResultHandler } from '../src/services/trip-result.ts';
 
 const handler = dispatch({
     'trip-result': {
-        GET: withCors(createTripResultHandler(findTripResult, authenticate)),
+        GET: withCors(createTripResultHandler(findTripResult, findTripScoringResult, authenticate)),
         OPTIONS: preflight,
     },
     'trip-history': {

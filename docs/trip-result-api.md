@@ -18,6 +18,18 @@ includes startTime and endTime (the stored trip times), distanceKm, and
 durationSeconds, which is computed from the two times and is null while the
 trip has not ended.
 
+AB#132: a Completed trip with a stored score also returns `scoreBreakdown`,
+worked out from the scoring audit saved with the trip
+(`trip_scoring_results`), never recalculated here. It is null for unfinished
+and unscored trips, and for trips scored before the audit stored quality.
+`bands` holds one entry per reading score the trip spent evaluated time at:
+the `seconds` at that reading score and the `deduction` it cost,
+(100 - readingScore) * seconds / evaluatedSeconds. The deductions add up to
+`totalDeduction`: 100 minus the unrounded weighted score. The returned
+`score` is that value rounded, so the two can differ by the rounding.
+`speedingEvents` is the stored event count; in this scoring model events are
+diagnostics and carry no deduction of their own (docs/per-limit-scoring.md).
+
 Errors: missing, malformed or repeated `tripId` → 400; unknown trip → 404;
 database failure → 503. Error bodies contain an `error` code.
 
