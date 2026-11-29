@@ -1,5 +1,5 @@
--- 013_trip_route.sql — AB#172
--- Run once in the Supabase SQL editor, as owner, after migrations 001–012.
+-- 016_trip_route.sql — AB#172
+-- Run once in the Supabase SQL editor, as owner, after migrations 001–015.
 -- Apply BEFORE deploying the AB#172 backend: the new code calls the
 -- six-argument complete_trip_speed_limits defined here. Safe to apply while
 -- the previous backend is live: its four-argument call still works (the new

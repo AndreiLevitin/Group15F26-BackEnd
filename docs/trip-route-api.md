@@ -13,7 +13,7 @@ order (frontend task AB#171).
 | Domain | `src/services/trip-route.ts` (`TripRoute`, `RouteLeg`) | Groups readings into roads, distance, limits, average score, time over the limit, summary, availability |
 | Domain (shared with scoring) | `src/services/speed-levels.ts` | Which speed level a reading falls into, its label, and how interval time is shared — one rule for scoring and route |
 | DAO | `src/repositories/trip-route-repository.ts` (`SupabaseTripRouteReader`) | One call to `read_trip_route`; maps rows to domain types |
-| Database | `read_trip_route(p_trip_id)` in `database/013_trip_route.sql` | Joins the tables, checks the owner with `auth.uid()` |
+| Database | `read_trip_route(p_trip_id)` in `database/016_trip_route.sql` | Joins the tables, checks the owner with `auth.uid()` |
 
 The domain depends only on the `TripRouteReader` port; the DAO implements it
 and the composition happens in `api/trip-reads.ts`.
@@ -34,7 +34,7 @@ and the composition happens in `api/trip-reads.ts`.
 Limits, segments and places are saved in one transaction by
 `complete_trip_speed_limits`.
 
-## Storage (`database/013_trip_route.sql`)
+## Storage (`database/016_trip_route.sql`)
 
 - `geocoded_segments (trip_id, segment_id, road_name, speed_limit_kmh, provider)` —
   one row per road segment; `road_name` is null for unnamed pieces. Samples
@@ -44,7 +44,7 @@ Limits, segments and places are saved in one transaction by
 - `read_trip_route(p_trip_id)` — `SECURITY DEFINER`, executable by
   `authenticated`; returns null for a missing trip or someone else's trip.
 
-**Rollout order:** apply `013` first, then deploy the backend. `013` is safe
+**Rollout order:** apply `016` first, then deploy the backend. `016` is safe
 while the previous backend is still live: its four-argument save still works
 (segments and places default to empty, and the missing-segment check runs only
 when segments are sent). Trips enriched by the previous backend have no road

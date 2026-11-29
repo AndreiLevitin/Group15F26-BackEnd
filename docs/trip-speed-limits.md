@@ -135,4 +135,4 @@ Evaluation duration and storage/scoring rights as recorded by Task 70.
 The same Snap to Roads call now also returns road names, stored per segment in
 `geocoded_segments`; start and end places come from TomTom Reverse Geocode and
 are stored in `trip_places`. See `docs/trip-route-api.md` and apply
-`database/013_trip_route.sql` before deploying that change.
+`database/016_trip_route.sql` before deploying that change.
