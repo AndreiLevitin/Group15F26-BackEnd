@@ -1,4 +1,4 @@
-// Serves /api/trip-result, /api/trip-history and /api/score-averages
+// Serves /api/trip-result, /api/trip-history, /api/trip-route and /api/score-averages
 // (see rewrites in vercel.json and src/lib/route-dispatch.ts).
 import { preflight, withCors } from '../src/lib/cors.ts';
 import { authenticate } from '../src/lib/request-auth.ts';
@@ -9,6 +9,10 @@ import { findTripResult } from '../src/repositories/trip-result-repository.ts';
 import { createScoreAveragesHandler } from '../src/services/score-averages-handler.ts';
 import { createTripHistoryHandler } from '../src/services/trip-history-handler.ts';
 import { createTripResultHandler } from '../src/services/trip-result.ts';
+import { SupabaseTripRouteReader } from '../src/repositories/trip-route-repository.ts';
+import { TripRouteHandler } from '../src/services/trip-route-handler.ts';
+
+const tripRoute = new TripRouteHandler(new SupabaseTripRouteReader(), authenticate);
 
 const handler = dispatch({
     'trip-result': {
@@ -17,6 +21,10 @@ const handler = dispatch({
     },
     'trip-history': {
         GET: withCors(createTripHistoryHandler(findUserTripHistory, authenticate)),
+        OPTIONS: preflight,
+    },
+    'trip-route': {
+        GET: withCors(tripRoute.GET),
         OPTIONS: preflight,
     },
     'score-averages': {

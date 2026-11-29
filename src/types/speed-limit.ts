@@ -16,9 +16,3 @@ export interface SampleSpeedLimit {
     fetchedAt: string;
     providerSegmentId: string | null;
 }
-
-/** Provider errors reject; they must never be normalized into missing road data. */
-export interface SpeedLimitProvider {
-    readonly name: string;
-    fetchLimits(samples: readonly SpeedLimitSample[]): Promise<SampleSpeedLimit[]>;
-}

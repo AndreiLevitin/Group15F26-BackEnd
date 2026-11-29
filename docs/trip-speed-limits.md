@@ -129,3 +129,10 @@ ORDER BY d.recorded_at, d.sample_id;
 Production activation, database migration, deployment, and live end-to-end
 verification are not performed by local unit/type checks. Confirm provider
 Evaluation duration and storage/scoring rights as recorded by Task 70.
+
+## Road names and places — AB#172
+
+The same Snap to Roads call now also returns road names, stored per segment in
+`geocoded_segments`; start and end places come from TomTom Reverse Geocode and
+are stored in `trip_places`. See `docs/trip-route-api.md` and apply
+`database/016_trip_route.sql` before deploying that change.

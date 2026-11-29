@@ -18,6 +18,7 @@
     { "source": "/api/end-trip", "destination": "/api/trip-lifecycle?route=end-trip" },
     { "source": "/api/trip-result", "destination": "/api/trip-reads?route=trip-result" },
     { "source": "/api/trip-history", "destination": "/api/trip-reads?route=trip-history" },
+    { "source": "/api/trip-route", "destination": "/api/trip-reads?route=trip-route" },
     { "source": "/api/score-averages", "destination": "/api/trip-reads?route=score-averages" }
   ]
 }

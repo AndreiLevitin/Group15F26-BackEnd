@@ -1,8 +1,8 @@
 import { supabase } from '../lib/supabase.js';
-import type { SpeedLimitRepository } from '../services/enrich-trip-speed-limits.js';
+import type { MapDataRepository } from '../services/enrich-trip-map-data.js';
 import type { SpeedLimitSample } from '../types/speed-limit.js';
 
-export const tripSpeedLimitRepository: SpeedLimitRepository = {
+export const tripMapDataRepository: MapDataRepository = {
     async readSamples(tripId) {
         const samples: SpeedLimitSample[] = [];
         const pageSize = 500;
@@ -25,9 +25,15 @@ export const tripSpeedLimitRepository: SpeedLimitRepository = {
         if (error || !['claimed', 'cached', 'busy'].includes(data)) throw new Error('Could not claim speed-limit enrichment.');
         return data as 'claimed' | 'cached' | 'busy';
     },
-    async complete(tripId, token, samples, limits) {
+    async complete(tripId, token, { samples, limits, segments, places }) {
+        // AB#172: limits, road segments and places are stored in one transaction.
+        const placeRows = (['start', 'end'] as const).flatMap(kind => {
+            const place = places[kind];
+            return place ? [{ kind, ...place }] : [];
+        });
         const { error } = await supabase.rpc('complete_trip_speed_limits', {
             p_trip_id: tripId, p_token: token, p_samples: samples, p_limits: limits,
+            p_segments: segments, p_places: placeRows,
         });
         if (error) throw new Error('Could not store speed-limit enrichment.');
     },
