@@ -1,4 +1,5 @@
-// AB#172 proving test: road names on a known trip.
+// AB#213 proving test: road names on a known trip (offline; live run:
+// scripts/prove-trip-route-road-names.mjs).
 //
 // Replays the task-70 test trip (616 GPS points, 12 Sep 2026, Waterloo) and
 // the TomTom Snap to Roads response recorded for it (research/task-70),
@@ -58,7 +59,7 @@ async function enrich(response: unknown): Promise<TripMapData> {
     return saved;
 }
 
-test('AB172 road names on the task-70 trip', async () => {
+test('AB213 road names on the task-70 trip', async () => {
     const data = await enrich(snapToRoads);
 
     // 1. Every sample's road segment is stored, with its name when TomTom has one.
