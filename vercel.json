@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "api/weekly-summary-job.ts": {
+      "maxDuration": 180
+    },
     "api/trip-lifecycle.ts": {
       "maxDuration": 180
     }
@@ -20,5 +23,11 @@
     { "source": "/api/trip-history", "destination": "/api/trip-reads?route=trip-history" },
     { "source": "/api/trip-route", "destination": "/api/trip-reads?route=trip-route" },
     { "source": "/api/score-averages", "destination": "/api/trip-reads?route=score-averages" }
+  ],
+  "crons": [
+    {
+      "path": "/api/weekly-summary-job",
+      "schedule": "0 6 * * 1"
+    }
   ]
 }

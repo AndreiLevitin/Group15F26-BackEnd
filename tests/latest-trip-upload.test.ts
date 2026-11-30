@@ -16,6 +16,7 @@ test('AB#111: End scores only the latest complete upload for the same trip', asy
     const trip: Trip = {
         trip_id: tripId, start_time: new Date(start).toISOString(),
         status: 'Active', end_time: null, distance_km: null, trip_score: null,
+    permission_level: null,
     };
     const completeSamples = [50, 50, 50, 50, 50, 70, 70].map((speed, index) => ({
         timestamp: new Date(start + index * 1000).toISOString(),
