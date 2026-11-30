@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTripResultHandler } from '../src/services/trip-result.ts';
+import { calculateTripScore } from '../src/services/trip-scoring.ts';
+import { config as knownTripConfig, expectedDistanceKm, tripSamples } from '../src/lib/speed-limit-scoring-proof.ts';
 import type { StoredTripResult } from '../src/repositories/trip-result-repository.ts';
 import type { StoredTripScoringResult } from '../src/repositories/trip-scoring-result-repository.ts';
 import type { TripAccess } from '../src/types/auth.ts';
@@ -176,4 +178,67 @@ test('AB#134: an entirely zero-rated trip: the deductions add up to the full 100
         },
     });
     assert.equal(breakdown.totalDeduction, 100);
+});
+
+test('AB#134: the known trip scored by the real scorer: the breakdown matches what the scorer stored', async () => {
+// The specific trip: the documented known trip of
+// src/lib/speed-limit-scoring-proof.ts (the AB#110 fixture),
+// 50 GPS readings on a six-reading speed pattern repeated
+// eight times plus two closing readings, scored with that
+// file's own config (tolerance 5 km/h; reading scores 80, 60,
+// 40 and 0 for 0, 16, 30 and 50 km/h over the limit) over its
+// documented distance of 0.5 km. The scorer's own figures for
+// it: 67 evaluated seconds, weightedScore 4460, an unrounded
+// score of 4460 / 67, about 66.57, stored rounded as 67, and
+// 16 speeding events. Time by reading score: 23 seconds at
+// 100, 12 each at 80, 60 and 40, and 8 at 0. The breakdown
+// the handler must return from that stored audit: deductions
+// of 0, 20 * 12 / 67 (about 3.58), 40 * 12 / 67 (about 7.16),
+// 60 * 12 / 67 (about 10.75) and 100 * 8 / 67 (about 11.94),
+// a total deduction of 2240 / 67, about 33.43, which is 100
+// minus the unrounded score exactly; against the stored 67
+// the title's reading misses by about 0.43, the rounding, as
+// the hand-written case above already names. Unlike the cases
+// above, nothing here is written by hand: the audit fed to
+// the handler is the scorer's real output on the real
+// samples, so the returned breakdown is checked against what
+// the scorer itself stored, band by band.
+    const scored = calculateTripScore(
+        { tripId, distanceKm: expectedDistanceKm, samples: tripSamples(tripId) },
+        knownTripConfig,
+    );
+    if (scored.scoringStatus !== 'Scored') assert.fail('the known trip must score');
+    assert.equal(scored.score, 67);
+    assert.equal(scored.speedingEvents, 16);
+    assert.equal(scored.quality.evaluatedSeconds, 67);
+    assert.equal(scored.quality.weightedScore, 4460);
+    assert.deepEqual(scored.quality.timeByScore, [
+        { score: 100, seconds: 23 },
+        { score: 80, seconds: 12 },
+        { score: 60, seconds: 12 },
+        { score: 40, seconds: 12 },
+        { score: 0, seconds: 8 },
+    ]);
+    const breakdown = await proveCase({
+        storedScore: scored.score,
+        titleDifference: 2240 / 67 - 33,
+        audit: {
+            speeding_events: scored.speedingEvents,
+            quality: {
+                evaluatedSeconds: scored.quality.evaluatedSeconds,
+                weightedScore: scored.quality.weightedScore,
+                timeByScore: scored.quality.timeByScore,
+            },
+        },
+    });
+    assert.equal(breakdown.bands.length, scored.quality.timeByScore.length);
+    scored.quality.timeByScore.forEach((entry, index) => {
+        const band = breakdown.bands[index];
+        assert.equal(band.readingScore, entry.score);
+        assert.equal(band.seconds, entry.seconds);
+        const expected = (100 - entry.score) * entry.seconds / scored.quality.evaluatedSeconds;
+        assert.ok(Math.abs(band.deduction - expected) < 1e-9,
+            'each band deduction is the scorer-implied share of the lost points');
+    });
+    assert.ok(Math.abs(breakdown.totalDeduction - 2240 / 67) < 1e-9);
 });
