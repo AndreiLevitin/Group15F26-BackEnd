@@ -23,7 +23,15 @@ export async function scoreEndedTrip(
     if (loaded.status !== 'Ready') return null;
 
     const { input } = loaded;
-    const distanceKm = input.distanceKm ?? calculateTripDistanceKm(input.samples);
-    const result = calculateTripScore({ ...input, distanceKm }, config);
+    const windowStart = input.startTime;
+    const windowEnd = input.endTime;
+    const samples = windowStart !== undefined && windowEnd !== undefined
+        ? input.samples.filter(sample => {
+            const at = Date.parse(sample.recorded_at);
+            return at >= Date.parse(windowStart) && at <= Date.parse(windowEnd);
+        })
+        : input.samples;
+    const distanceKm = input.distanceKm ?? calculateTripDistanceKm(samples);
+    const result = calculateTripScore({ ...input, distanceKm, samples }, config);
     return dependencies.saveTripScore(tripId, result, config, distanceKm ?? undefined);
 }

@@ -29,10 +29,14 @@ export type TripCompletionResult =
     | { kind: 'Failed'; error: string; retryable: boolean; rejectedTrace: boolean };
 
 /** Application use case: no HTTP, Supabase or vendor dependencies. */
-export async function completeTrip(tripId: string, deps: TripCompletionDependencies): Promise<TripCompletionResult> {
+export async function completeTrip(tripId: string, deps: TripCompletionDependencies, endedAt?: string): Promise<TripCompletionResult> {
     let stage: CompletionLog['stage'] = 'transition';
     try {
-        let trip = await deps.repository.beginProcessing(tripId, new Date().toISOString());
+        // AB#118: a recorded end (the moment the stop began) is used
+        // when the end call carried one; every other end keeps the
+        // server's moment, exactly as before.
+        let trip = await deps.repository.beginProcessing(tripId, endedAt ?? new Date().toISOString());
+
         if (!trip) {
             stage = 'lookup';
             trip = await deps.repository.findTrip(tripId);
