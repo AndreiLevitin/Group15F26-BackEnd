@@ -40,7 +40,7 @@ function quietly<T>(run: () => Promise<T>): Promise<T> {
     return run().finally(() => { console.error = original; });
 }
 
-// --- Token verification ----------------------------------------------------
+// Token verification
 
 test('missing, malformed or non-Bearer Authorization headers are 401 without calling Auth', async () => {
     const authenticate = createAuthenticator(async () => assert.fail('Auth should not be called'));
@@ -97,10 +97,10 @@ test('Auth being unreachable is 503, not 401', async () => {
     if (!result.ok) assert.equal(result.response.status, 503);
 });
 
-// --- Every trip endpoint requires a session --------------------------------
-
+// Every trip endpoint requires a session
 const untouched: UserTripRepository = {
     findActiveTrip: async () => assert.fail('storage should not be accessed'),
+    findPreviousTripEnd: async () => assert.fail('storage should not be accessed'),
     createActiveTrip: async () => assert.fail('storage should not be accessed'),
     findTrip: async () => assert.fail('storage should not be accessed'),
     replaceSamples: async () => assert.fail('storage should not be accessed'),
@@ -117,12 +117,13 @@ test('start, upload and end all reject an unauthenticated request before touchin
     for (const response of await Promise.all(handlers)) assert.equal(response.status, 401);
 });
 
-// --- Start ------------------------------------------------------------------
+// Start
 
 test('start creates the trip for the caller and ignores any userId in the body', async () => {
     const created: { caller: TripAccess; level: string }[] = [];
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async (caller, level) => { created.push({ caller, level }); return activeTrip; },
     }, consentGiven);
     const response = await handler(post('/api/start-trip', { userId: 'user-b', permission_level: 'foreground' }));
@@ -133,6 +134,7 @@ test('start creates the trip for the caller and ignores any userId in the body',
 test('start returns the caller\'s existing active trip as 409', async () => {
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => activeTrip,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async () => assert.fail('must not create a second active trip'),
     }, consentGiven);
     const response = await handler(post('/api/start-trip'));
@@ -144,6 +146,7 @@ test('start resolves a concurrent-start race to the winning active trip', async 
     let lookups = 0;
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => (lookups++ === 0 ? null : activeTrip),
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async () => null,
     }, consentGiven);
     assert.equal((await handler(post('/api/start-trip', {permission_level: 'foreground'}))).status, 409);
@@ -155,6 +158,7 @@ test('start stores the permission level sent with the request', async () => {
     const created: { caller: TripAccess; level: string }[] = [];
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async (caller, level) => { created.push({ caller, level }); return { ...activeTrip, permission_level: 'background' }; },
     }, consentGiven);
     const response = await handler(post('/api/start-trip', { permission_level: 'background' }));
@@ -166,6 +170,7 @@ test('start stores the permission level sent with the request', async () => {
 test('start refuses a request with no permission level and creates nothing', async () => {
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async () => assert.fail('must not create a trip without a permission level'),
     }, consentGiven);
     const response = await handler(post('/api/start-trip', {}));
@@ -176,6 +181,7 @@ test('start refuses a request with no permission level and creates nothing', asy
 test('start refuses a permission level it does not know and creates nothing', async () => {
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async () => assert.fail('must not create a trip for an unknown permission level'),
     }, consentGiven);
     const response = await handler(post('/api/start-trip', { permission_level: 'always' }));
@@ -186,6 +192,7 @@ test('start refuses a permission level it does not know and creates nothing', as
 test('start refuses a body that is not JSON and creates nothing', async () => {
     const handler = createStartTripHandler(asUserA, {
         findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
         createActiveTrip: async () => assert.fail('must not create a trip for an unreadable body'),
     }, consentGiven);
     const request = new Request('https://example.test/api/start-trip', {
@@ -196,6 +203,94 @@ test('start refuses a body that is not JSON and creates nothing', async () => {
     const response = await handler(request);
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error, 'permission_level_required');
+});
+
+// Start: recorded start time (AB#118)
+
+test('start stores the recorded start time sent with the request', async () => {
+    const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async (caller, level, startedAt) => { created.push({ caller, level, startedAt }); return activeTrip; },
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: '2026-11-13T09:58:00.000Z' }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(created, [{ caller: userA, level: 'foreground', startedAt: '2026-11-13T09:58:00.000Z' }]);
+});
+
+test('start refuses a recorded start time it cannot parse and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a trip for an unparseable start time'),
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: 'not a time' }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_start_time');
+});
+
+test('start refuses a recorded start time in the future and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a trip for a future start time'),
+    }, consentGiven);
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: future }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_start_time');
+});
+
+test('start with no recorded start time creates the trip as before', async () => {
+    const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async (caller, level, startedAt) => { created.push({ caller, level, startedAt }); return activeTrip; },
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground' }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(created, [{ caller: userA, level: 'foreground', startedAt: undefined }]);
+});
+
+// Start: recorded start lower bound (AB#118)
+
+test('start refuses a recorded start before the previous trip end and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => '2026-11-13T09:59:00.000Z',
+        createActiveTrip: async () => assert.fail('must not create a trip starting before the previous trip ended'),
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: '2026-11-13T09:58:00.000Z' }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_start_time');
+});
+
+test('start accepts a recorded start at or after the previous trip end', async () => {
+    for (const startTime of ['2026-11-13T09:59:00.000Z', '2026-11-13T10:05:00.000Z']) {
+        const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
+        const handler = createStartTripHandler(asUserA, {
+            findActiveTrip: async () => null,
+            findPreviousTripEnd: async () => '2026-11-13T09:59:00.000Z',
+            createActiveTrip: async (caller, level, startedAt) => { created.push({ caller, level, startedAt }); return activeTrip; },
+        }, consentGiven);
+        const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: startTime }));
+        assert.equal(response.status, 201);
+        assert.deepEqual(created, [{ caller: userA, level: 'foreground', startedAt: startTime }]);
+    }
+});
+
+test('start accepts an old recorded start when no previous trip has ended', async () => {
+    const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async (caller, level, startedAt) => { created.push({ caller, level, startedAt }); return activeTrip; },
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: '2026-11-10T09:58:00.000Z' }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(created, [{ caller: userA, level: 'foreground', startedAt: '2026-11-10T09:58:00.000Z' }]);
 });
 
 // Upload
@@ -234,7 +329,7 @@ test('upload keeps the existing validation and ended-trip rules', async () => {
     assert.equal((await handler(post('/api/upload-trip-samples', { tripId, samples: [sample] }))).status, 409);
 });
 
-// --- End --------------------------------------------------------------------
+// End
 
 test('end refuses another account\'s trip without running scoring', async () => {
     const handler = createEndTripHandler(asUserA, { findTrip: async () => null },
@@ -253,7 +348,47 @@ test('end runs scoring for the caller\'s own trip', async () => {
     assert.deepEqual(completed, [tripId]);
 });
 
-// --- Refresh ----------------------------------------------------------------
+// End: recorded end time (AB#118)
+
+test('end passes the recorded end time to completion', async () => {
+    const completed: [string, string | undefined][] = [];
+    const handler = createEndTripHandler(asUserA, { findTrip: async () => activeTrip }, async (id, endedAt) => {
+        completed.push([id, endedAt]);
+        return { kind: 'Completed', trip: { ...activeTrip, status: 'Completed', trip_score: 90 } };
+    });
+    const response = await handler(post('/api/end-trip', { tripId, endTime: '2026-11-13T10:30:00.000Z' }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(completed, [[tripId, '2026-11-13T10:30:00.000Z']]);
+});
+
+test('end refuses a recorded end time it cannot parse and does not complete', async () => {
+    const handler = createEndTripHandler(asUserA, { findTrip: async () => activeTrip },
+        async () => assert.fail('completion must not run for an unparseable end time'));
+    const response = await handler(post('/api/end-trip', { tripId, endTime: 'not a time' }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_request');
+});
+
+test('end refuses a recorded end time before the trip start and does not complete', async () => {
+    const handler = createEndTripHandler(asUserA, { findTrip: async () => activeTrip },
+        async () => assert.fail('completion must not run for an end before the trip start'));
+    const response = await handler(post('/api/end-trip', { tripId, endTime: '2026-11-13T09:00:00.000Z' }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_request');
+});
+
+test('end with no recorded end time completes as before', async () => {
+    const completed: [string, string | undefined][] = [];
+    const handler = createEndTripHandler(asUserA, { findTrip: async () => activeTrip }, async (id, endedAt) => {
+        completed.push([id, endedAt]);
+        return { kind: 'Completed', trip: { ...activeTrip, status: 'Completed', trip_score: 90 } };
+    });
+    const response = await handler(post('/api/end-trip', { tripId }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(completed, [[tripId, undefined]]);
+});
+
+// Refresh
 
 const session = (token: string): AuthResult => ({
     ok: true,

@@ -19,8 +19,10 @@ export interface TripSampleRow {
 
 export interface UserTripRepository {
     findActiveTrip(access: TripAccess): Promise<Trip | null>;
+    /** The end time of the driver's most recent trip that has one, or null when no trip has ended. */
+    findPreviousTripEnd(access: TripAccess): Promise<string | null>;
     /** Returns null when the account already has an active trip. */
-    createActiveTrip(access: TripAccess, permissionLevel: PermissionLevel): Promise<Trip | null>;
+    createActiveTrip(access: TripAccess, permissionLevel: PermissionLevel, startedAt?: string): Promise<Trip | null>;
     /** Returns null when the trip does not exist or belongs to someone else. */
     findTrip(access: TripAccess, tripId: string): Promise<Trip | null>;
     replaceSamples(access: TripAccess, tripId: string, rows: TripSampleRow[]): Promise<void>;
@@ -42,9 +44,34 @@ export const userTripRepository: UserTripRepository = {
 
     async createActiveTrip(access, permissionLevel) {
         await syncScoreAlertConfig();
+    // AB#118: the lower bound on a recorded start is the end of the
+    // driver's previous trip, so the most recent end_time among the
+    // driver's trips that have one is all the start handler needs.
+    async findPreviousTripEnd(access) {
         const { data, error } = await createUserClient(access.accessToken)
             .from('trips')
-            .insert({ user_id: access.userId, status: 'Active', permission_level: permissionLevel })
+            .select('end_time')
+            .eq('user_id', access.userId)
+            .not('end_time', 'is', null)
+            .order('end_time', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (error) throw new Error(`Could not find previous trip end: ${error.message}`);
+        return (data as { end_time: string } | null)?.end_time ?? null;
+    },
+
+
+    // AB#118: a detected trip's recorded start (the moment its driving
+    // began, from the conditions under AB#117) is stored when the start
+    // sends one. No time sent: the column is left to its default, as
+    // every start behaved before.
+    async createActiveTrip(access, permissionLevel, startedAt) {
+        const { data, error } = await createUserClient(access.accessToken)
+            .from('trips')
+            .insert({
+                user_id: access.userId, status: 'Active', permission_level: permissionLevel,
+                ...(startedAt ? { start_time: startedAt } : {}),
+            })
             .select(tripFields)
             .single();
         if (error) {
