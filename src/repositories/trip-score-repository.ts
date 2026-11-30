@@ -1,3 +1,4 @@
+import { syncScoreAlertConfig } from './score-alert-config-repository.ts';
 import { supabase } from '../lib/supabase.js';
 import type { Trip } from '../types/trip.js';
 import type { TripScoringResult } from '../services/trip-scoring.js';
@@ -17,6 +18,7 @@ export async function saveTripScore(
     }
 
     // Score, interval decisions and exact config/distance are one transaction.
+    await syncScoreAlertConfig();
     const { data, error } = await supabase.rpc('save_trip_band_scoring_result', {
         p_trip_id: tripId, p_result: result, p_config: config, p_distance_km: distanceKm ?? null,
     });

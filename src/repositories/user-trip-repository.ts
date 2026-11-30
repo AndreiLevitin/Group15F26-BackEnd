@@ -1,3 +1,4 @@
+import { syncScoreAlertConfig } from './score-alert-config-repository.ts';
 // Trip queries made on behalf of a signed-in user (AB#77).
 // Every query runs on a client carrying the user's access token, so Supabase
 // row-level security (database/006_trip_ownership.sql) limits it to that
@@ -40,6 +41,7 @@ export const userTripRepository: UserTripRepository = {
     },
 
     async createActiveTrip(access, permissionLevel) {
+        await syncScoreAlertConfig();
         const { data, error } = await createUserClient(access.accessToken)
             .from('trips')
             .insert({ user_id: access.userId, status: 'Active', permission_level: permissionLevel })
