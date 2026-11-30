@@ -1,3 +1,4 @@
+import { syncScoreAlertConfig } from './score-alert-config-repository.ts';
 // Trip queries made on behalf of a signed-in user (AB#77).
 // Every query runs on a client carrying the user's access token, so Supabase
 // row-level security (database/006_trip_ownership.sql) limits it to that
@@ -41,6 +42,8 @@ export const userTripRepository: UserTripRepository = {
         return data as Trip | null;
     },
 
+    async createActiveTrip(access, permissionLevel) {
+        await syncScoreAlertConfig();
     // AB#118: the lower bound on a recorded start is the end of the
     // driver's previous trip, so the most recent end_time among the
     // driver's trips that have one is all the start handler needs.

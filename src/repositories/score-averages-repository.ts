@@ -1,7 +1,9 @@
+import { syncScoreAlertConfig } from './score-alert-config-repository.ts';
 import { createUserClient } from '../lib/supabase.js';
 import type { TripAccess } from '../types/auth.js';
 
 export async function findUserScoreAverages(access: TripAccess): Promise<unknown> {
+    await syncScoreAlertConfig();
     const client = createUserClient(access.accessToken);
 
     // The database derives the owner from this user's verified session.

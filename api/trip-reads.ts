@@ -1,3 +1,5 @@
+import { findUserScoreAlerts, markUserScoreAlertRead } from '../src/repositories/score-alert-repository.ts';
+import { createReadScoreAlertHandler, createScoreAlertsHandler } from '../src/services/score-alert-handler.ts';
 // Serves /api/trip-result, /api/trip-history, /api/trip-route and /api/score-averages
 // (see rewrites in vercel.json and src/lib/route-dispatch.ts).
 import { preflight, withCors } from '../src/lib/cors.ts';
@@ -26,6 +28,12 @@ import {
 } from '../src/services/weekly-summary-handler.ts';
 
 const handler = dispatch({
+    'score-alerts': {
+        GET: withCors(createScoreAlertsHandler(findUserScoreAlerts, authenticate)),
+        OPTIONS: preflight,
+    },
+    'read-score-alert': {
+        POST: withCors(createReadScoreAlertHandler(markUserScoreAlertRead, authenticate)),
     'weekly-summary': {
         GET: withCors(createLatestWeeklySummaryHandler(findLatestWeeklySummary, authenticate)),
         OPTIONS: preflight,
@@ -56,3 +64,4 @@ const handler = dispatch({
 
 export const GET = handler;
 export const OPTIONS = handler;
+export const POST = handler;
