@@ -1,4 +1,4 @@
--- AB#156. Run as owner in a disposable TEST database after migration 017.
+-- AB#157. Run as owner in a disposable TEST database after migration 017.
 BEGIN;
 
 CREATE TEMP TABLE score_alert_test_ids AS

@@ -1,4 +1,4 @@
-# Score alerts — AB#156 / decision AB#157
+# Score alerts — AB#157
 
 ## Rules
 

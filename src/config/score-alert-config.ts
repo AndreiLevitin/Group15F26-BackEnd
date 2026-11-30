@@ -1,4 +1,4 @@
-// Agreed defaults for Story 156 / Task 157.
+// Score alert defaults agreed for task AB#157.
 export interface ScoreAlertConfig {
     windowDays: number;
     changePercent: number;
