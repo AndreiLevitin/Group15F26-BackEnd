@@ -1,5 +1,6 @@
 import { gpsTimestampMillis, hasValidCoordinates } from './gps-validation.ts';
 import { createTripScoringConfig, type TripScoringConfig } from '../config/trip-scoring-config.ts';
+import { shareIntervalTime, speedLevelIndex } from './speed-levels.ts';
 export const SCORING_VERSION = 'road-bands-v2';
 export interface RecordedTripSample {
     sample_id: string;
@@ -119,13 +120,8 @@ export function calculateTripScore(input: TripScoringInput, parameters: TripScor
     for (const { index } of readings) {
         const d = audit.sampleDecisions[index]!, s = input.samples[index]!;
         if (d.status === 'ignored' || s.road_speed_limit_kmh === null) continue;
-        const excess = s.speed_kmh! - s.road_speed_limit_kmh;
-        let score = 100;
-        if (excess > config.toleranceKmh) {
-            score = config.bands[0]!.score;
-            for (const band of config.bands) if (excess >= band.fromKmh) score = band.score;
-        }
-        d.readingScore = score;
+        const level = speedLevelIndex(s.speed_kmh! - s.road_speed_limit_kmh, config);
+        d.readingScore = level === null ? 100 : config.bands[level]!.score;
     }
     const participating = new Set<number>();
     const eligibleEnds = new Set<string>();
@@ -151,7 +147,8 @@ export function calculateTripScore(input: TripScoringInput, parameters: TripScor
         if (score === null) continue;
         participating.add(a.index); participating.add(b.index); eligibleEnds.add(sb.sample_id);
         q.evaluatedSeconds += duration; q.weightedScore += duration * score;
-        for (const d of [da, db]) categoryTime.set(d.readingScore!, (categoryTime.get(d.readingScore!) ?? 0) + duration / 2);
+        shareIntervalTime(da, db, duration, (d, seconds) =>
+            categoryTime.set(d.readingScore!, (categoryTime.get(d.readingScore!) ?? 0) + seconds));
     }
     q.evaluatedReadings = participating.size;
     q.coveragePercent = q.validMovingSeconds > 0 ? 100 * q.evaluatedSeconds / q.validMovingSeconds : null;

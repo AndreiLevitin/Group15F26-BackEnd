@@ -56,6 +56,8 @@ BEGIN
         ON a.driver_id = u.id
         AND a.period_type = 'week'
         AND a.period_start = week_start_instant
+    -- Summaries are fixed snapshots of the data available when generated.
+    -- A trip uploaded later does not update an already issued summary.
     -- Retries preserve already issued summaries.
     ON CONFLICT (driver_id, week_start) DO NOTHING;
 
