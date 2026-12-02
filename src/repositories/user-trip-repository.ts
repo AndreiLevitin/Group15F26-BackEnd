@@ -42,8 +42,6 @@ export const userTripRepository: UserTripRepository = {
         return data as Trip | null;
     },
 
-    async createActiveTrip(access, permissionLevel) {
-        await syncScoreAlertConfig();
     // AB#118: the lower bound on a recorded start is the end of the
     // driver's previous trip, so the most recent end_time among the
     // driver's trips that have one is all the start handler needs.
@@ -66,6 +64,7 @@ export const userTripRepository: UserTripRepository = {
     // sends one. No time sent: the column is left to its default, as
     // every start behaved before.
     async createActiveTrip(access, permissionLevel, startedAt) {
+        await syncScoreAlertConfig();
         const { data, error } = await createUserClient(access.accessToken)
             .from('trips')
             .insert({
