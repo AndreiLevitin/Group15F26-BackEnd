@@ -42,11 +42,21 @@ export interface WeeklyAverage {
 export interface DriverRisk {
     /** Recency-weighted average, 2 decimals; null with no scored trips in the window. */
     recentScore: number | null;
+    /**
+     * The whole number to show for recentScore, and the one the risk group
+     * is set on (84.5 shows as 85, low). Screens show this, not recentScore.
+     */
+    shownScore: number | null;
     /** Null when fewer than minTripsForGroup scored trips are in the window. */
     riskGroup: RiskGroup | null;
     /** Null when either half of the comparison has too few trips. */
     trend: ScoreTrend | null;
-    /** The change behind the trend, in points (2 decimals), or null. */
+    /**
+     * The change behind the trend, in points (2 decimals), or null. The trend
+     * is set on this returned value, like the group on shownScore, so the
+     * label always matches the number: 3.00 is improving, 2.99 is steady
+     * (a true change of 2.996 is returned as 3.00, so it is improving).
+     */
     trendChange: number | null;
     /** Scored trips inside the window. */
     tripCount: number;
@@ -130,6 +140,7 @@ export function assessDriver(weeks: readonly WeeklyAverage[], nowMs: number): Dr
 
     return {
         recentScore: recent,
+        shownScore: recent === null ? null : Math.round(recent),
         riskGroup: recent !== null && tripCount >= riskRules.minTripsForGroup
             ? riskGroupFor(recent) : null,
         trend,

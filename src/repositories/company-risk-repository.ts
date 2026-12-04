@@ -7,8 +7,7 @@ import type { TripAccess } from '../types/auth.js';
 // The handler also checks staff first (AB#129's isCompanyStaff) and
 // refuses anyone else.
 
-// Defined with the handler so its tests need no database client.
-import { CompanyAccessDenied } from '../services/company-drivers-handler.ts';
+import { CompanyAccessDenied } from './company-access-denied.ts';
 
 /**
  * Weekly averages with a scored trip, and driver profiles, in one read.

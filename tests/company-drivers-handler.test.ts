@@ -99,6 +99,7 @@ test('staff see every driver, riskiest first, with groups and trends from the st
     const [b, c, a, staff] = body.drivers;
     assert.equal(b.name, 'Bo');
     assert.equal(b.recentScore, 67.65);
+    assert.equal(b.shownScore, 68);
     assert.equal(b.riskGroup, 'high');
     assert.equal(b.trend, 'worsening');
     assert.equal(b.trendChange, -19.33);
@@ -170,7 +171,7 @@ test('only names reach staff, never other profile fields', async () => {
         profiles: [{ user_id: driverA, name: 'Ada', email: 'ada@example.test', licence_no: 'X1' }],
     }))(list)).json();
     assert.deepEqual(Object.keys(body.drivers[0]).sort(), [
-        'driverId', 'lastWeekStart', 'name', 'recentScore', 'riskGroup', 'trend', 'trendChange', 'tripCount',
+        'driverId', 'lastWeekStart', 'name', 'recentScore', 'riskGroup', 'shownScore', 'trend', 'trendChange', 'tripCount',
     ]);
 });
 

@@ -1,3 +1,4 @@
+import { CompanyAccessDenied } from '../repositories/company-access-denied.ts';
 import type { TripAccess } from '../types/auth.js';
 import { assessDriver, riskRules, weeksAgo, type DriverRisk, type WeeklyAverage } from './driver-risk.ts';
 import type { Authenticate } from './request-auth.ts';
@@ -17,13 +18,7 @@ export interface CompanyRiskDependencies {
     now?: () => number;
 }
 
-/** The database refused the read: the caller is not (or no longer) company staff. */
-export class CompanyAccessDenied extends Error {
-    constructor() {
-        super('Company staff only.');
-        this.name = 'CompanyAccessDenied';
-    }
-}
+export { CompanyAccessDenied };
 
 type StoredWeek = WeeklyAverage & { driverId: string };
 type Profile = { driverId: string; name: string };

@@ -45,7 +45,7 @@ test('risk groups follow report Section 4 on the whole number shown', () => {
 
 test('no scored trips gives no score, group or trend', () => {
     assert.deepEqual(assessDriver([], now), {
-        recentScore: null, riskGroup: null, trend: null, trendChange: null, tripCount: 0,
+        recentScore: null, shownScore: null, riskGroup: null, trend: null, trendChange: null, tripCount: 0,
     });
     // A stored week with no trips (the current week before any driving) counts as nothing.
     assert.equal(assessDriver([week(0, 0, 0)], now).recentScore, null);
@@ -100,6 +100,15 @@ test('trend compares the last 4 weeks with the 4 before', () => {
     assert.equal(steady.trendChange, 2.99);
 });
 
+test('the trend label always matches the returned change', () => {
+    const before = [week(7, 70, 1), week(5, 70, 2)];
+    // A true change of 2.996 is returned as 3.00, so it is labelled improving,
+    // never "3.00, steady".
+    const rounded = assessDriver([...before, week(1, 72.996, 3)], now);
+    assert.equal(rounded.trendChange, 3);
+    assert.equal(rounded.trend, 'improving');
+});
+
 test('trend averages each half by trips, not by weeks', () => {
     // Last 4 weeks: one trip at 40 and three at 80 is 70, not (40 + 80) / 2.
     const risk = assessDriver([week(6, 70, 3), week(2, 40, 1), week(1, 80, 3)], now);
@@ -122,5 +131,8 @@ test('the group is always the group of the score returned, never of a hidden dec
         const latest = 60 + (i * 3.17) % 40;
         const risk = assessDriver([week(i % 9, older, 1 + (i % 4)), week(0, latest, 2)], now);
         assert.equal(risk.riskGroup, riskGroupFor(risk.recentScore!), `case ${i}`);
+        // shownScore is the whole number of the returned score, and sets the group.
+        assert.equal(risk.shownScore, Math.round(risk.recentScore!), `case ${i}`);
+        assert.equal(risk.riskGroup, riskGroupFor(risk.shownScore!), `case ${i}`);
     }
 });
