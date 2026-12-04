@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { scoreEndedTrip } from '../src/services/score-ended-trip.ts';
+import { calculateTripDistanceKm } from '../src/services/trip-distance.ts';
+import { calculateTripScore } from '../src/services/trip-scoring.ts';
 import { loadTripScoringConfig } from '../src/config/trip-scoring-config.ts';
 import type { RecordedTripResult } from '../src/repositories/recorded-trip-repository.ts';
 import type { TripScoringResult } from '../src/services/trip-scoring.ts';
@@ -108,4 +110,66 @@ test('database save failure propagates; no successful-looking trip response', as
     await assert.rejects(scoreEndedTrip('trip', config, { readRecordedTripData: async () => loaded,
         saveTripScore: async () => { throw new Error('save failed'); },
     }), /save failed/);
+});
+
+// AB#118: scoring trims the stored samples to the trip's recorded window.
+
+const trimConfig = loadTripScoringConfig({ ...env, TRIP_MIN_DISTANCE_KM: '0.2' });
+const inWindowSamples = [55, 56, 70, 86, 65].map((speed, i) => ({ sample_id: `window-${i}`, trip_id: 'trip',
+    recorded_at: new Date(Date.UTC(2026, 10, 11, 12, 0, i)).toISOString(),
+    latitude: 43 + i * 0.001, longitude: -80, speed_kmh: speed,
+    road_speed_limit_kmh: [50, 50, 60, 60, 60][i]!,
+}));
+const beforeWindow = { sample_id: 'before-window', trip_id: 'trip',
+    recorded_at: new Date(Date.UTC(2026, 10, 11, 11, 59, 59)).toISOString(),
+    latitude: 42.999, longitude: -80, speed_kmh: 130, road_speed_limit_kmh: 50 };
+const afterWindow = { sample_id: 'after-window', trip_id: 'trip',
+    recorded_at: new Date(Date.UTC(2026, 10, 11, 12, 0, 5)).toISOString(),
+    latitude: 43.005, longitude: -80, speed_kmh: 130, road_speed_limit_kmh: 50 };
+const allSamples = [beforeWindow, ...inWindowSamples, afterWindow];
+
+test('scoring trims samples outside the recorded window before distance and scoring', async () => {
+    const windowed: RecordedTripResult = { status: 'Ready', input: { tripId: 'trip', distanceKm: null,
+            startTime: inWindowSamples[0]!.recorded_at, endTime: inWindowSamples[inWindowSamples.length - 1]!.recorded_at,
+            samples: allSamples } };
+    let saved: TripScoringResult | undefined;
+    let savedDistance: number | undefined;
+    await scoreEndedTrip('trip', trimConfig, {
+        readRecordedTripData: async () => windowed,
+        saveTripScore: async (_id, result, _savedConfig, distance) => {
+            saved = result; savedDistance = distance; return trip;
+        },
+    });
+    const expectedDistance = calculateTripDistanceKm(inWindowSamples);
+    const expected = calculateTripScore({ tripId: 'trip', distanceKm: expectedDistance, samples: inWindowSamples }, trimConfig);
+    assert.equal(saved?.scoringStatus, 'Scored');
+    assert.equal(saved?.score, expected.score);
+    if (saved?.scoringStatus === 'Scored' && expected.scoringStatus === 'Scored') {
+        assert.equal(saved.speedingEvents, expected.speedingEvents);
+    } else {
+        assert.fail('both the trimmed run and its expectation must score');
+    }
+    assert.equal(savedDistance, expectedDistance);
+});
+
+test('scoring with no recorded window uses every stored sample, as before', async () => {
+    const unwindowed: RecordedTripResult = { status: 'Ready', input: { tripId: 'trip', distanceKm: null,
+            samples: allSamples } };
+    let saved: TripScoringResult | undefined;
+    let savedDistance: number | undefined;
+    await scoreEndedTrip('trip', trimConfig, {
+        readRecordedTripData: async () => unwindowed,
+        saveTripScore: async (_id, result, _savedConfig, distance) => {
+            saved = result; savedDistance = distance; return trip;
+        },
+    });
+    const expectedDistance = calculateTripDistanceKm(allSamples);
+    const expected = calculateTripScore({ tripId: 'trip', distanceKm: expectedDistance, samples: allSamples }, trimConfig);
+    assert.equal(saved?.score, expected.score);
+    assert.equal(savedDistance, expectedDistance);
+// The fast reading after the recorded end counts here, so the score
+// is worse than the trimmed run above: the trim is what removes it.
+    const trimmed = calculateTripScore({ tripId: 'trip',
+        distanceKm: calculateTripDistanceKm(inWindowSamples), samples: inWindowSamples }, trimConfig);
+    assert.notEqual(saved?.score, trimmed.score);
 });

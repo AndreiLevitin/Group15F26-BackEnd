@@ -26,7 +26,7 @@ const handler = dispatch({
         POST: withCors(createEndTripHandler(
             authenticate,
             userTripRepository,
-            tripId => completeTrip(tripId, createTripCompletionDependencies()),
+                (tripId, endedAt) => completeTrip(tripId, createTripCompletionDependencies(), endedAt),
         )),
         OPTIONS: preflight,
     },
