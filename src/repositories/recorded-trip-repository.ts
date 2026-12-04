@@ -76,8 +76,11 @@ export async function readRecordedTripData(
         };
     }
 
+
+    // AB#118: the trip's stored start and end ride along so scoring
+    // can trim the samples to the recorded window on the read.
     return {
         status: 'Ready',
-        input: { tripId: trip.trip_id, distanceKm, samples },
+        input: { tripId: trip.trip_id, distanceKm, startTime: trip.start_time, endTime: trip.end_time ?? undefined, samples },
     };
 }

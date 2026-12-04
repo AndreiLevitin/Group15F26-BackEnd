@@ -1,5 +1,4 @@
--- AB#123. Run as owner after migrations 001–017 (or 001–012, 016, the
--- database/stubs/014 stub and 017), with stop-on-error on.
+-- AB#123. Run as owner after migrations 001–018, with stop-on-error on.
 -- Everything is rolled back, so it leaves no rows behind.
 -- Checks the database side of the company view: staff get every driver's
 -- weekly averages and name through company_driver_risk_data() and nothing

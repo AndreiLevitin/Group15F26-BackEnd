@@ -16,6 +16,7 @@ test('AB#111: End scores only the latest complete upload for the same trip', asy
     const trip: Trip = {
         trip_id: tripId, start_time: new Date(start).toISOString(),
         status: 'Active', end_time: null, distance_km: null, trip_score: null,
+    permission_level: null,
     };
     const completeSamples = [50, 50, 50, 50, 50, 70, 70].map((speed, index) => ({
         timestamp: new Date(start + index * 1000).toISOString(),
@@ -60,6 +61,14 @@ test('AB#111: End scores only the latest complete upload for the same trip', asy
                 return Response.json(stored.slice(Number(url.searchParams.get('offset'))).map(row => ({
                     ...row, limit: { speed_limit_kmh: 50, lookup_status: 'available' },
                 })));
+            case 'POST /rest/v1/rpc/configure_score_alerts': {
+                assert.deepEqual(await request.json(), {
+                    p_window_days: 30,
+                    p_change_percent: 10,
+                    p_low_score_floor: 70,
+                });
+                return Response.json('15600000-0000-4000-8000-000000000001');
+            }
             case 'POST /rest/v1/rpc/save_trip_band_scoring_result': {
                 const body: { p_trip_id: string; p_result: TripScoringResult } = await request.json();
                 assert.equal(body.p_trip_id, tripId);
@@ -78,6 +87,9 @@ test('AB#111: End scores only the latest complete upload for the same trip', asy
         SUPABASE_URL: dbOrigin,
         SUPABASE_SECRET_KEY: 'test-secret',
         SUPABASE_PUBLISHABLE_KEY: 'test-publishable',
+        SCORE_ALERT_WINDOW_DAYS: '30',
+        SCORE_ALERT_CHANGE_PERCENT: '10',
+        SCORE_ALERT_LOW_SCORE_FLOOR: '70',
     };
     for (const [key, value] of Object.entries(testEnv)) {
         const original = process.env[key];

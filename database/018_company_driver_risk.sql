@@ -1,7 +1,6 @@
--- 017_company_driver_risk.sql: AB#123
--- Run once in the Supabase SQL editor, as owner, after migrations 001–016.
--- Needs company_staff and is_company_staff() from 014 (AB#129). Until that
--- merges, run database/stubs/014_company_staff_stub.sql first instead.
+-- 018_company_driver_risk.sql: AB#123
+-- Run once in the Supabase SQL editor, as owner, after migrations 001–017.
+-- Uses company_staff and is_company_staff() from 014 (AB#129).
 --
 -- The company view (report Section 4) shows every driver's risk group and
 -- how their score changes over time, worked out from the stored weekly

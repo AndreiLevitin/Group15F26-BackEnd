@@ -12,7 +12,7 @@ import type { Authenticate } from './request-auth.ts';
 export interface CompanyRiskDependencies {
     authenticate: Authenticate;
     isStaff: (access: TripAccess) => Promise<boolean>;
-    /** { weeks, profiles } from database/017's company_driver_risk_data. */
+    /** { weeks, profiles } from database/018's company_driver_risk_data. */
     findRiskData: (access: TripAccess, filter: { since?: string; driverId?: string }) => Promise<unknown>;
     now?: () => number;
 }

@@ -54,11 +54,8 @@ and no trips: 404 `driver_not_found`.
 
 ## Database
 
-Run `database/017_company_driver_risk.sql` once in the Supabase SQL editor,
-after 014 (AB#129, which creates `company_staff`). Until AB#129 merges, run
-`database/stubs/014_company_staff_stub.sql` first instead: it creates the
-same table and function, nothing else, and is deleted when AB#129 merges
-(the file says how to swap it for the real 014). 017 adds one function,
+Run `database/018_company_driver_risk.sql` once in the Supabase SQL editor,
+after 014 (AB#129, which creates `company_staff`). 018 adds one function,
 `company_driver_risk_data(p_since, p_driver_id)`, that answers only company
 staff and returns only what the view needs: weekly rows with a scored trip
 (driver, week, average, trip count) and each driver's name. No
