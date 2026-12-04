@@ -174,16 +174,20 @@ check('2.1', 'The thresholds the backend uses are 85 and 70',
 let n = 2;
 for (const [label, want] of Object.entries(seeded)) {
     const got = byLabel[label];
-    check(`2.${n++}`, `${label}: group ${want.riskGroup ?? 'none'}, recent score ${want.recentScore}, ${want.tripCount} trips`,
-        got.riskGroup === want.riskGroup && near(got.recentScore, want.recentScore) && got.tripCount === want.tripCount,
-        `group ${got.riskGroup ?? 'none'}, score ${got.recentScore}, trips ${got.tripCount}`);
+    const shown = Math.round(want.recentScore);
+    check(`2.${n++}`, `${label}: group ${want.riskGroup ?? 'none'}, recent score ${want.recentScore} (shown ${shown}), ${want.tripCount} trips`,
+        got.riskGroup === want.riskGroup && near(got.recentScore, want.recentScore) &&
+            got.shownScore === shown && got.tripCount === want.tripCount,
+        `group ${got.riskGroup ?? 'none'}, score ${got.recentScore} (shown ${got.shownScore}), trips ${got.tripCount}`);
 }
 
+// shownScore is the whole number of recentScore, and the group is set on it.
 const inconsistent = (list.body.drivers ?? []).filter(d =>
     d.recentScore === null
-        ? d.riskGroup !== null
-        : d.riskGroup !== (d.tripCount >= rules.minTripsForGroup ? groupFor(d.recentScore, rules) : null));
-check(`2.${n++}`, 'Every listed driver (real ones too): the group matches the shown score and trip count',
+        ? d.riskGroup !== null || d.shownScore !== null
+        : d.shownScore !== Math.round(d.recentScore) ||
+            d.riskGroup !== (d.tripCount >= rules.minTripsForGroup ? groupFor(d.shownScore, rules) : null));
+check(`2.${n++}`, 'Every listed driver (real ones too): the shown score is the whole recent score, and the group matches it and the trip count',
     inconsistent.length === 0, `${list.body.drivers.length} drivers, ${inconsistent.length} inconsistent`);
 
 const rank = d => (d.riskGroup === 'high' ? 0 : d.riskGroup === 'medium' ? 1 : d.riskGroup === 'low' ? 2 : 3);

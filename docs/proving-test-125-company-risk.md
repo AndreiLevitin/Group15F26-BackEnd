@@ -12,11 +12,12 @@ whose trips are known.
 1. **Only company staff.** No token is 401; an ordinary driver is 403 on
    both endpoints, even when the request asks to be staff; staff get 200.
 2. **Risk groups.** The backend's thresholds are 85 and 70. Eight seeded
-   drivers get exactly the expected group, recent score and trip count,
-   including both edges: a 84.5 average (shown 85) is low, 84 is medium,
-   69.5 (shown 70) is medium, 69.33 is high, and 2 trips give no group.
-   Every listed driver, real ones included, has the group that matches
-   their shown score. The riskiest are listed first.
+   drivers get exactly the expected group, recent score, shown score and
+   trip count, including both edges: a 84.5 average (shown 85) is low, 84
+   is medium, 69.5 (shown 70) is medium, 69.33 is high, and 2 trips give no
+   group. Every listed driver, real ones included, has a `shownScore` that
+   is the whole `recentScore` and a group that matches it. The riskiest
+   are listed first.
 3. **Score over time.** An improving driver (60 → 80) and a worsening one
    (90 → 70) show the right trend and change; each seeded driver's weekly
    history comes back oldest first, and the recent score recomputed
@@ -30,7 +31,7 @@ the same trips, and are listed in the script next to the seed's trips.
 
 ## How to run
 
-Needs AB#123 deployed, migrations 013, 014 and 017 applied, and a staff
+Needs AB#123 deployed, migrations 013, 014 and 018 applied, and a staff
 account (an account with a row in `company_staff`):
 
 ```sql
@@ -66,10 +67,10 @@ The seeded accounts have no password and cannot sign in.
 
 ## Results
 
-Dry run (not production), 2026-12-01: the script against AB#123's real
-handler code, with the database answers built from the seed's trips the way
-the AB#93 trigger stores them, plus a real-looking driver and a driver with
-no trips: **32/32 checks passed**, exit 0.
+Dry run (not production), 2026-12-04: the script against AB#123's real
+handler code (with `shownScore`), with the database answers built from the
+seed's trips the way the AB#93 trigger stores them, plus a real-looking
+driver and a driver with no trips: **32/32 checks passed**, exit 0.
 
 Production run: not yet; it needs AB#123 merged and deployed and migration
-017 applied. Record the date, the deployment and the summary line here.
+018 applied. Record the date, the deployment and the summary line here.
