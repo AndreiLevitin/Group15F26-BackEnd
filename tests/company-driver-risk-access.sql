@@ -22,9 +22,11 @@ SELECT a, 'Driver A', 'a@example.test', 'A-SECRET' FROM risk_ids UNION ALL
 SELECT b, 'Driver B', 'b@example.test', 'B-SECRET' FROM risk_ids;
 
 -- The AB#93 trigger stores the weekly (and daily, monthly...) averages.
+-- One insert per driver: no UNION, so each time is typed by its column.
 INSERT INTO public.trips (user_id, start_time, status, trip_score)
-SELECT a, '2026-11-16T12:00:00-05:00'::timestamptz, 'Completed', 90 FROM risk_ids UNION ALL
-SELECT b, '2026-11-17T12:00:00-05:00'::timestamptz, 'Completed', 60 FROM risk_ids;
+SELECT a, timestamptz '2026-11-16 12:00:00-05', 'Completed', 90 FROM risk_ids;
+INSERT INTO public.trips (user_id, start_time, status, trip_score)
+SELECT b, timestamptz '2026-11-17 12:00:00-05', 'Completed', 60 FROM risk_ids;
 
 -- Driver A
 SET LOCAL ROLE authenticated;
