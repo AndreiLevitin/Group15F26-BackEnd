@@ -26,7 +26,9 @@
     { "source": "/api/weekly-summary", "destination": "/api/trip-reads?route=weekly-summary" },
     { "source": "/api/company-weekly-summaries", "destination": "/api/trip-reads?route=company-weekly-summaries" },
     { "source": "/api/score-alerts", "destination": "/api/trip-reads?route=score-alerts" },
-    { "source": "/api/read-score-alert", "destination": "/api/trip-reads?route=read-score-alert" }
+    { "source": "/api/read-score-alert", "destination": "/api/trip-reads?route=read-score-alert" },
+    { "source": "/api/company-drivers", "destination": "/api/trip-reads?route=company-drivers" },
+    { "source": "/api/company-driver-scores", "destination": "/api/trip-reads?route=company-driver-scores" }
   ],
   "crons": [
     {
