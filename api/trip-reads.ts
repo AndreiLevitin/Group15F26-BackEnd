@@ -34,6 +34,8 @@ const handler = dispatch({
     },
     'read-score-alert': {
         POST: withCors(createReadScoreAlertHandler(markUserScoreAlertRead, authenticate)),
+        OPTIONS: preflight,
+    },
     'weekly-summary': {
         GET: withCors(createLatestWeeklySummaryHandler(findLatestWeeklySummary, authenticate)),
         OPTIONS: preflight,
