@@ -205,6 +205,41 @@ test('start refuses a body that is not JSON and creates nothing', async () => {
     assert.equal((await response.json()).error, 'permission_level_required');
 });
 
+// Start: refused permission levels (AB#221)
+
+test('start refuses a denied permission level and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a trip for a denied permission level'),
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'denied' }));
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, 'permission_level_insufficient');
+});
+
+test('start refuses an approximate permission level and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a trip for an approximate permission level'),
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'approximate' }));
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, 'permission_level_insufficient');
+});
+
+test('start answers an existing active trip before refusing a denied level', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => activeTrip,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a second active trip'),
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip', { permission_level: 'denied' }));
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).trip.trip_id, tripId);
+});
+
 // Start: recorded start time (AB#118)
 
 test('start stores the recorded start time sent with the request', async () => {
