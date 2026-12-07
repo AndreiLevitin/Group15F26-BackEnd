@@ -65,6 +65,20 @@ export function createStartTripHandler(
                 return Response.json({ error: 'permission_level_required' }, { status: 400 });
             }
             permissionLevel = level;
+// AB#221: a start naming a denied or approximate level is
+// refused here, after the active-trip check, and creates
+// nothing. The app refuses these levels itself; the backend
+// does not create a trip for a caller that sends one either.
+// The precise levels ('background' and 'foreground') pass.
+            if (level === 'denied' || level === 'approximate') {
+                return Response.json(
+                    {
+                        error: 'permission_level_insufficient',
+                        message: 'A trip cannot start with denied or approximate location permission.',
+                    },
+                    { status: 403 },
+                );
+            }
 // AB#118: a detected trip sends the moment its driving
 // began (the conditions recorded under AB#117), and that
 // moment, not the server's clock, becomes its start. The
