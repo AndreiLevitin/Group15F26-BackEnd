@@ -1,4 +1,4 @@
--- AB#73. Run in Supabase SQL Editor after the updated 005 or the one-time existing-DB upgrade. All test rows roll back.
+-- AB#73, AB#222. Run in Supabase SQL Editor after 005 and 019. All test rows roll back.
 BEGIN;
 DO $$
 DECLARE
@@ -12,7 +12,7 @@ DECLARE
     scored_time TIMESTAMPTZ;
     i INTEGER;
 BEGIN
-    INSERT INTO public.trips(trip_id) VALUES (id);
+    INSERT INTO public.trips(trip_id,start_time) VALUES (id,'2026-11-12T12:00:00Z');
     FOR i IN 1..5 LOOP
         INSERT INTO public.trip_data_points(sample_id,trip_id,recorded_at,speed_kmh,latitude,longitude,acceleration)
         VALUES (ids[i],id,'2026-11-12T12:00:00Z'::timestamptz+(i-1)*interval '1 second',60,43,-80,0);
@@ -48,7 +48,7 @@ BEGIN
         RAISE EXCEPTION 'TEST: repeat changed historical result'; END IF;
     -- New unscored trip: valid readings can be excluded without inventing fallback limits.
     id := gen_random_uuid();
-    INSERT INTO public.trips(trip_id) VALUES (id);
+    INSERT INTO public.trips(trip_id,start_time) VALUES (id,'2026-11-12T12:00:00Z');
     decisions := '[]'; intervals := '[]';
     FOR i IN 1..5 LOOP
         ids[i] := gen_random_uuid();
@@ -67,6 +67,43 @@ BEGIN
     IF result->>'trip_score' IS NOT NULL OR result->>'status'<>'Completed' OR
         (SELECT count(*) FROM public.trip_interval_scoring WHERE trip_id=id AND exclusion_reason='unknown_limit')<>4 THEN
         RAISE EXCEPTION 'TEST: exclusions/unscored not saved'; END IF;
+    -- AB#222: a sample recorded before start_time is outside the scoring
+    -- window (AB#118). It stays stored, gets no decision, and the save
+    -- still succeeds; a decision for it is refused.
+    id := gen_random_uuid();
+    INSERT INTO public.trips(trip_id,start_time) VALUES (id,'2026-11-12T12:00:00Z');
+    INSERT INTO public.trip_data_points(sample_id,trip_id,recorded_at,speed_kmh,latitude,longitude,acceleration)
+    VALUES (gen_random_uuid(),id,'2026-11-12T11:59:59Z',60,43,-80,0);
+    FOR i IN 1..5 LOOP
+        ids[i] := gen_random_uuid();
+        INSERT INTO public.trip_data_points(sample_id,trip_id,recorded_at,speed_kmh,latitude,longitude,acceleration)
+        VALUES (ids[i],id,'2026-11-12T12:00:00Z'::timestamptz+(i-1)*interval '1 second',60,43,-80,0);
+    END LOOP;
+    UPDATE public.trips SET status='Processing',end_time=now() WHERE trip_id=id;
+    BEGIN
+        PERFORM public.save_trip_band_scoring_result(id,jsonb_set(payload,'{sampleDecisions}',
+            payload->'sampleDecisions' || jsonb_build_array(jsonb_build_object('sampleId',
+                (SELECT sample_id FROM public.trip_data_points WHERE trip_id=id AND recorded_at<'2026-11-12T12:00:00Z'),
+                'status','excluded'))),cfg,0.3);
+        RAISE EXCEPTION 'TEST: decision outside window accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'TEST:%' THEN RAISE; END IF;
+    END;
+    decisions := '[]';
+    FOR i IN 1..5 LOOP
+        decisions := decisions || jsonb_build_array(jsonb_build_object('sampleId',ids[i],'status','excluded'));
+    END LOOP;
+    intervals := '[]';
+    FOR i IN 2..5 LOOP
+        intervals := intervals || jsonb_build_array(jsonb_build_object('startSampleId',ids[i-1],
+            'endSampleId',ids[i],'durationSeconds',1,'score',NULL,'exclusionReason','unknown_limit'));
+    END LOOP;
+    result := public.save_trip_band_scoring_result(id,
+        jsonb_set(jsonb_set(payload,'{sampleDecisions}',decisions),'{intervalDecisions}',intervals),cfg,0.3);
+    IF result->>'status'<>'Completed' OR
+        (SELECT count(*) FROM public.trip_sample_scoring WHERE trip_id=id)<>5 OR
+        (SELECT count(*) FROM public.trip_data_points WHERE trip_id=id)<>6 THEN
+        RAISE EXCEPTION 'TEST: sample before start_time blocked the save'; END IF;
     IF has_function_privilege('anon','public.save_trip_band_scoring_result(uuid,jsonb,jsonb,numeric)','EXECUTE') OR
         has_table_privilege('authenticated','public.trip_interval_scoring','SELECT') THEN
         RAISE EXCEPTION 'TEST: public access to scoring audit'; END IF;
