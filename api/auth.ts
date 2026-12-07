@@ -24,9 +24,10 @@ const handler = dispatch({
         POST: withCors(createSignInHandler(signInWithPassword)),
         OPTIONS: preflight,
     },
-    // sign-out has never been CORS-wrapped; kept as is.
+    // AB#125: a web page can sign out too, like the other auth routes.
     'sign-out': {
-        POST: createSignOutHandler(revokeSession),
+        POST: withCors(createSignOutHandler(revokeSession)),
+        OPTIONS: preflight,
     },
     'refresh-session': {
         POST: withCors(createRefreshSessionHandler(refreshSession)),
