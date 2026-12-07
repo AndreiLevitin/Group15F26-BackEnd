@@ -55,8 +55,9 @@ export function createStartTripHandler(
 // sends the level, so a missing or wrong one means a broken caller.
         let permissionLevel: PermissionLevel;
         let startedAt: string | undefined;
+        let demo = false;
         try {
-            const body = (await request.json()) as { permission_level?: unknown; start_time?: unknown } | null;
+            const body = (await request.json()) as { permission_level?: unknown; start_time?: unknown; demo?: unknown } | null;
             const level = body?.permission_level;
             if (
                 level !== 'background' && level !== 'foreground' &&
@@ -93,6 +94,12 @@ export function createStartTripHandler(
                 }
                 startedAt = new Date(parsed).toISOString();
             }
+// AB#222: the Fake trip demo replays a recorded trip and starts
+// it in the past by the recording's length, so its samples fall
+// inside the trip window that scoring uses. Demos run back to back
+// would overlap each other, so a demo start is not bounded by the
+// previous trip's end. It is still refused in the future.
+            demo = body?.demo === true;
         } catch {
             return Response.json({ error: 'permission_level_required' }, { status: 400 });
         }
@@ -103,7 +110,7 @@ export function createStartTripHandler(
 // the same way as a future start. No ended previous trip
 // means no bound, and a start exactly at the previous end is
 // allowed. A manual start sends no time and is never bounded.
-        if (startedAt !== undefined) {
+        if (startedAt !== undefined && !demo) {
             let previousEnd: string | null;
             try {
                 previousEnd = await trips.findPreviousTripEnd(auth.access);

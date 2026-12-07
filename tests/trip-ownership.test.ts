@@ -316,6 +316,46 @@ test('start accepts a recorded start at or after the previous trip end', async (
     }
 });
 
+// Start: demo start (AB#222)
+
+test('start accepts a demo start before the previous trip end without reading it', async () => {
+    const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => assert.fail('a demo start is not bounded by the previous trip end'),
+        createActiveTrip: async (caller, level, startedAt) => { created.push({ caller, level, startedAt }); return activeTrip; },
+    }, consentGiven);
+    const response = await handler(post('/api/start-trip',
+        { permission_level: 'foreground', start_time: '2026-11-13T09:58:00.000Z', demo: true }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(created, [{ caller: userA, level: 'foreground', startedAt: '2026-11-13T09:58:00.000Z' }]);
+});
+
+test('start still refuses a demo start in the future and creates nothing', async () => {
+    const handler = createStartTripHandler(asUserA, {
+        findActiveTrip: async () => null,
+        findPreviousTripEnd: async () => null,
+        createActiveTrip: async () => assert.fail('must not create a demo trip in the future'),
+    }, consentGiven);
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const response = await handler(post('/api/start-trip', { permission_level: 'foreground', start_time: future, demo: true }));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'invalid_start_time');
+});
+
+test('start keeps the previous-end bound unless demo is exactly true', async () => {
+    for (const demo of ['true', 1, false]) {
+        const handler = createStartTripHandler(asUserA, {
+            findActiveTrip: async () => null,
+            findPreviousTripEnd: async () => '2026-11-13T09:59:00.000Z',
+            createActiveTrip: async () => assert.fail('must not create a trip starting before the previous trip ended'),
+        }, consentGiven);
+        const response = await handler(post('/api/start-trip',
+            { permission_level: 'foreground', start_time: '2026-11-13T09:58:00.000Z', demo }));
+        assert.equal(response.status, 400);
+    }
+});
+
 test('start accepts an old recorded start when no previous trip has ended', async () => {
     const created: { caller: TripAccess; level: string; startedAt: string | undefined }[] = [];
     const handler = createStartTripHandler(asUserA, {
